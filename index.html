@@ -1,0 +1,1086 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="data:,">
+<title>Simulador Airflow</title>
+<style>
+:root{
+  --bg:#eef3f6; --panel:#ffffff; --panel2:#f4f8fa; --ink:#14232e; --muted:#5b7182;
+  --line:#d5e1e9; --teal:#007a87; --teal2:#00a3b4; --navy:#0b2a3a; --ok:#1a9850;
+  --fail:#d64545; --warn:#d9930d; --queue:#8a9ba8; --run:#7c5cd6; --skip:#e06ba8;
+  --chip:#e2eef3; --code:#0d1b26; --codeink:#d7e8f2; --shadow:0 1px 3px rgba(11,42,58,.10);
+}
+@media (prefers-color-scheme:dark){
+  :root{--bg:#0a141c;--panel:#12222e;--panel2:#0f1d28;--ink:#e6f0f6;--muted:#93a9ba;
+  --line:#22394a;--teal:#2bb3c0;--teal2:#37c8d6;--navy:#081a26;--chip:#1a3142;
+  --code:#08131c;--shadow:0 1px 3px rgba(0,0,0,.4)}
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font-family:"Segoe UI",system-ui,-apple-system,Roboto,"Helvetica Neue",Arial,sans-serif;
+  padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))}
+button,input,select,textarea{font:inherit;color:inherit}
+button{min-height:36px;cursor:pointer;border:1px solid var(--line);background:var(--panel);
+  border-radius:8px;padding:6px 12px;font-size:.88rem}
+button:hover{border-color:var(--teal)}
+button.primary{background:var(--teal);border-color:var(--teal);color:#fff;font-weight:600}
+button.primary:hover{background:var(--teal2)}
+button.danger{color:var(--fail)}
+button:disabled{opacity:.5;cursor:default}
+input,select,textarea{background:var(--panel);border:1px solid var(--line);border-radius:8px;
+  padding:8px 10px;min-height:36px;font-size:.9rem}
+code,.mono{font-family:ui-monospace,"Cascadia Code",Consolas,Menlo,monospace}
+h2{font-size:1.05rem;margin:0 0 4px} h3{font-size:.95rem;margin:0 0 6px}
+.muted{color:var(--muted);font-size:.86rem}
+.wrap{max-width:1440px;margin:0 auto;padding:14px}
+.stats{display:flex;flex-wrap:wrap;gap:10px;align-items:stretch;margin-bottom:12px}
+.stat{background:var(--navy);color:#eaf4f9;border-radius:12px;padding:10px 16px;min-width:118px;box-shadow:var(--shadow)}
+.stat b{display:block;font-size:1.35rem;line-height:1.1}
+.stat span{font-size:.74rem;text-transform:uppercase;letter-spacing:.06em;color:#9fc3d4}
+.stat.grow{flex:1;min-width:220px}
+.bar{height:10px;background:rgba(255,255,255,.18);border-radius:99px;margin-top:8px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--teal2);border-radius:99px;transition:width .5s}
+.stat .row{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.resetbox{display:flex;flex-direction:column;gap:4px;align-items:flex-end;justify-content:center}
+.resetbox small{color:var(--muted)}
+.layout{display:grid;grid-template-columns:370px 1fr;gap:14px;align-items:start}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;box-shadow:var(--shadow)}
+aside.panel{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto}
+.trackfilter{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.chip{border-radius:99px;padding:4px 11px;font-size:.8rem;background:var(--chip);border:1px solid transparent;min-height:32px}
+.chip.on{background:var(--teal);color:#fff}
+.task{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:8px;background:var(--panel2)}
+.task.done{border-color:var(--ok)}
+.task .thead{display:flex;gap:8px;align-items:flex-start;cursor:pointer;background:none;border:none;padding:0;text-align:left;width:100%;min-height:36px}
+.task .check{flex:none;width:24px;height:24px;border-radius:50%;border:2px solid var(--queue);
+  display:grid;place-items:center;font-size:.8rem;color:#fff;margin-top:1px}
+.task.done .check{background:var(--ok);border-color:var(--ok)}
+.task .tt{flex:1;font-weight:600;font-size:.92rem}
+.task .xp{flex:none;font-size:.75rem;background:var(--chip);border-radius:99px;padding:2px 8px;color:var(--teal);font-weight:700}
+.task .track{font-size:.72rem;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+.task .body{margin-top:8px;font-size:.88rem}
+.task ol{margin:6px 0;padding-left:20px}.task li{margin:3px 0}
+.task .hint,.task .note{border-radius:8px;padding:8px 10px;margin-top:8px;font-size:.85rem}
+.task .hint{background:var(--chip)}
+.task .note{background:transparent;border:1px dashed var(--line);color:var(--muted)}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.tabs button{border-radius:99px;padding:6px 14px}
+.tabs button.on{background:var(--navy);color:#fff;border-color:var(--navy)}
+.toolbar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px;align-items:center}
+.toolbar input[type=search]{flex:1;min-width:160px}
+.daglist{display:grid;gap:8px}
+.dag{border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--panel2)}
+.dag.sel{border-color:var(--teal);outline:1px solid var(--teal)}
+.dag .dtop{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.dag .dname{font-weight:700;font-size:1rem;background:none;border:none;padding:4px 0;text-align:left}
+.dag .meta{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;align-items:center}
+.tag{font-size:.74rem;background:var(--chip);border-radius:6px;padding:2px 8px}
+.pill{font-size:.74rem;font-weight:700;border-radius:99px;padding:2px 9px;color:#fff}
+.pill.success{background:var(--ok)}.pill.failed{background:var(--fail)}.pill.running{background:var(--run)}
+.pill.queued{background:var(--queue)}.pill.paused{background:var(--warn)}.pill.active{background:var(--teal)}
+.pill.upstream_failed{background:#e07b39}.pill.skipped{background:var(--skip)}.pill.none{background:var(--queue)}
+.dag .acts{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap}
+.switch{position:relative;width:48px;height:28px;min-height:28px;border-radius:99px;background:var(--queue);border:none;padding:0;flex:none}
+.switch::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:left .2s}
+.switch.on{background:var(--teal)}.switch.on::after{left:23px}
+.rundots{display:inline-flex;gap:3px;vertical-align:middle}
+.rundots i{width:11px;height:11px;border-radius:50%;display:inline-block}
+.dot-success{background:var(--ok)}.dot-failed{background:var(--fail)}.dot-running{background:var(--run)}
+.dot-queued{background:var(--queue)}.dot-upstream_failed{background:#e07b39}.dot-skipped{background:var(--skip)}
+.graphwrap{overflow:hidden}
+.graph{display:flex;gap:34px;align-items:flex-start;padding:8px 2px}
+.gcol{display:flex;flex-direction:column;gap:14px;flex:1;min-width:0}
+.node{border:2px solid var(--queue);border-radius:12px;padding:10px;background:var(--panel2);text-align:left;width:100%}
+.node b{display:block;font-size:.9rem;word-break:break-word}
+.node small{color:var(--muted)}
+.node.success{border-color:var(--ok)}.node.failed{border-color:var(--fail)}
+.node.running{border-color:var(--run);animation:pulse 1s infinite alternate}
+.node.upstream_failed{border-color:#e07b39}.node.skipped{border-color:var(--skip)}
+@keyframes pulse{from{box-shadow:0 0 0 0 rgba(124,92,214,.0)}to{box-shadow:0 0 0 5px rgba(124,92,214,.25)}}
+@media (prefers-reduced-motion:reduce){.node.running{animation:none}.bar i{transition:none}}
+table{width:100%;border-collapse:collapse;font-size:.88rem}
+th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line);vertical-align:top;word-break:break-word}
+th{color:var(--muted);font-size:.76rem;text-transform:uppercase;letter-spacing:.05em}
+.gridmatrix{display:grid;gap:4px;overflow:hidden}
+.gm-cell{width:26px;height:26px;border-radius:6px;display:grid;place-items:center;color:#fff;font-size:.72rem;border:none;padding:0;min-height:26px}
+.logbox,.termout{background:var(--code);color:var(--codeink);border-radius:12px;padding:14px;
+  font-family:ui-monospace,Consolas,Menlo,monospace;font-size:.83rem;line-height:1.55;
+  white-space:pre-wrap;word-break:break-word;max-height:420px;overflow:auto}
+.termout{min-height:300px}
+.termrow{display:flex;gap:8px;margin-top:10px}
+.termrow input{flex:1;background:var(--code);color:var(--codeink);border-color:var(--navy);
+  font-family:ui-monospace,Consolas,Menlo,monospace}
+.cmdchips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.cmdchips button{font-family:ui-monospace,Consolas,monospace;font-size:.76rem;min-height:32px}
+textarea.code{width:100%;min-height:380px;background:var(--code);color:var(--codeink);
+  font-family:ui-monospace,Consolas,Menlo,monospace;font-size:.85rem;line-height:1.55;padding:14px;border-radius:12px}
+.formgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin:10px 0}
+label.fl{display:flex;flex-direction:column;gap:4px;font-size:.83rem;color:var(--muted)}
+.alert{border:1px solid var(--fail);color:var(--fail);border-radius:10px;padding:10px 12px;margin-bottom:10px;font-size:.9rem}
+.okbox{border:1px solid var(--ok);color:var(--ok);border-radius:10px;padding:10px 12px;margin-bottom:10px;font-size:.9rem}
+#toast{position:fixed;left:50%;transform:translateX(-50%) translateY(20px);bottom:calc(18px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+  background:var(--navy);color:#fff;border-radius:12px;padding:12px 18px;opacity:0;pointer-events:none;
+  transition:.3s;z-index:50;max-width:min(92vw,520px);text-align:center;box-shadow:0 8px 24px rgba(0,0,0,.3);font-size:.92rem}
+#toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:10px 0}
+.kv div{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px}
+.kv b{display:block;font-size:1.05rem}.kv span{font-size:.76rem;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+@media (max-width:920px){
+  .stats{display:grid;grid-template-columns:1fr 1fr}
+  .stat{min-width:0}.stat.grow{grid-column:1/-1}
+  .resetbox{grid-column:1/-1;align-items:flex-start}
+  .layout{grid-template-columns:1fr}
+  aside.panel{position:static;max-height:none;order:2}
+  .graph{flex-direction:column;gap:10px}
+  .gcol{width:100%}
+  table .hidem{display:none}
+  .dag .acts{margin-left:0}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="stats" id="stats"></div>
+  <div class="layout">
+    <aside class="panel" id="taskpanel" aria-label="Tarefas guiadas"></aside>
+    <section class="panel" id="workspace" aria-label="Console do Airflow"></section>
+  </div>
+  <p class="muted" style="margin-top:12px">Cluster fictício <code>loja_analytics</code> · Apache Airflow 2.9 simulado no navegador — nenhum dado sai daqui. Cenário contínuo dos outros simuladores: pedidos, clientes e fechamento da loja.</p>
+</div>
+<div id="toast" role="status" aria-live="polite"></div>
+<script>
+"use strict";
+/* ============ dados base ============ */
+function T(id,op,deps,extra){return Object.assign({id:id,op:op,deps:deps||[],retries:2},extra||{})}
+var BASE_DAGS=[
+ {id:"etl_vendas_diario",desc:"ETL principal de vendas: extrai pedidos, valida, transforma e carrega o DW.",schedule:"@daily",tags:["vendas","critico"],owner:"dados",paused:false,
+  tasks:[T("extrair_pedidos","PythonOperator"),T("validar_qualidade","PythonOperator",["extrair_pedidos"]),
+   T("transformar_vendas","BashOperator",["validar_qualidade"]),T("carregar_dw","PostgresOperator",["transformar_vendas"]),
+   T("atualizar_dashboard","PythonOperator",["carregar_dw"]),T("notificar_slack","SlackOperator",["atualizar_dashboard"])]},
+ {id:"ingestao_clientes_crm",desc:"Ingere clientes do CRM a cada 6h, aguardando o arquivo na landing zone.",schedule:"0 */6 * * *",tags:["crm","ingestao"],owner:"dados",paused:false,
+  tasks:[T("aguardar_arquivo","FileSensor",[],{sensor:true}),T("extrair_api_crm","PythonOperator",["aguardar_arquivo"]),
+   T("deduplicar_clientes","PythonOperator",["extrair_api_crm"]),T("carregar_clientes","PostgresOperator",["deduplicar_clientes"])]},
+ {id:"fechamento_mensal",desc:"Consolida o mês, faz rateio de custos e publica o resultado para a diretoria.",schedule:"0 2 1 * *",tags:["financeiro","mensal"],owner:"fpna",paused:false,
+  tasks:[T("consolidar_mes","PythonOperator"),T("rateio_custos","PythonOperator",["consolidar_mes"]),
+   T("conferir_totais","PythonOperator",["rateio_custos"]),T("publicar_resultado","PostgresOperator",["conferir_totais"])]},
+ {id:"qualidade_dados_diaria",desc:"Checks de qualidade: nulos, duplicados e frescor das tabelas do DW.",schedule:"@daily",tags:["qualidade"],owner:"dados",paused:false,
+  tasks:[T("checar_frescor","PythonOperator"),T("checar_nulos","PythonOperator",["checar_frescor"]),
+   T("checar_duplicados","PythonOperator",["checar_frescor"]),T("gerar_relatorio","PythonOperator",["checar_nulos","checar_duplicados"])]},
+ {id:"pipeline_marketing_ads",desc:"Coleta métricas de mídia paga de hora em hora e alimenta o dashboard de CAC.",schedule:"@hourly",tags:["marketing"],owner:"growth",paused:false,
+  tasks:[T("coletar_ads","PythonOperator"),T("normalizar_metricas","PythonOperator",["coletar_ads"]),
+   T("carregar_marketing","PostgresOperator",["normalizar_metricas"])]},
+ {id:"relatorio_estoque_semanal",desc:"Relatório semanal de estoque e ruptura para o time de operações.",schedule:"0 7 * * 1",tags:["estoque","semanal"],owner:"operacoes",paused:true,
+  tasks:[T("extrair_estoque","PythonOperator"),T("calcular_ruptura","PythonOperator",["extrair_estoque"]),
+   T("enviar_relatorio","EmailOperator",["calcular_ruptura"])]},
+ {id:"dag_experimental_quebrada",desc:"DAG nova do estagiário — ainda não importou no scheduler.",schedule:"@daily",tags:["experimental"],owner:"dados",paused:true,broken:true,
+  tasks:[T("tarefa_teste","PythonOperator")]}
+];
+function codeFor(d){
+ if(d.id==="dag_experimental_quebrada") return [
+  "from airflow import DAG",
+  "from airflow.operators.python import PythonOperator",
+  "from datetime import datetime",
+  "",
+  "def ola():",
+  "    print('ola, airflow')",
+  "",
+  "with DAG(",
+  "    dag_id='dag_experimental_quebrada',",
+  "    start_date=datetime(2026, 12, 1),",
+  "    schedule='@daily',",
+  "    catchup=False,",
+  ") as dag:",
+  "    tarefa = PythonOperador(",
+  "        task_id='tarefa_teste',",
+  "        python_callable=ola,",
+  "    )"].join("\n");
+ var lines=["from airflow import DAG",
+  "from airflow.operators.python import PythonOperator",
+  "from airflow.operators.bash import BashOperator",
+  "from datetime import datetime, timedelta",
+  "",
+  "default_args = {",
+  "    'owner': '"+d.owner+"',",
+  "    'depends_on_past': False,",
+  "}",
+  "",
+  "with DAG(",
+  "    dag_id='"+d.id+"',",
+  "    description='"+d.desc.replace(/'/g,"")+"',",
+  "    start_date=datetime(2026, 11, 1),",
+  "    schedule='"+d.schedule+"',",
+  "    catchup=False,",
+  "    default_args=default_args,",
+  "    tags=["+d.tags.map(function(t){return "'"+t+"'"}).join(", ")+"],",
+  ") as dag:"];
+ d.tasks.forEach(function(t){
+   lines.push("    "+t.id+" = "+(t.op==="FileSensor"?"FileSensor":t.op)+"(");
+   lines.push("        task_id='"+t.id+"',");
+   if(t.op==="BashOperator") lines.push("        bash_command='dbt run --select vendas',");
+   else if(t.op==="FileSensor") lines.push("        filepath='/landing/clientes_{{ ds }}.csv', poke_interval=60,");
+   else if(t.op==="PostgresOperator") lines.push("        postgres_conn_id='postgres_dw', sql='sql/"+t.id+".sql',");
+   else lines.push("        python_callable=lambda: print('"+t.id+" ok'),");
+   lines.push("    )");
+ });
+ d.tasks.forEach(function(t){ t.deps.forEach(function(dep){ lines.push("    "+dep+" >> "+t.id); }); });
+ return lines.join("\n");
+}
+var TRACKS=["Rotina diária","Operação semanal","Fechamento","Incidentes","Projetos"];
+function TK(id,track,title,xp,ev,scenario,steps,hint,note){
+ return {id:id,track:track,title:title,xp:xp,ev:ev,scenario:scenario,steps:steps,hint:hint,note:note};}
+var TASKS=[
+ TK("t01",0,"Listar as DAGs pelo terminal",10,"dags_list_cli",
+  "Primeiro dia no time: antes de mexer em qualquer coisa, você precisa saber o que roda no cluster.",
+  ["Abra a aba Terminal","Rode: airflow dags list"],
+  "Use o chip de comando pronto ou digite e aperte Enter.",
+  "A CLI é o caminho quando a UI está lenta ou você está num servidor sem acesso web."),
+ TK("t02",0,"Disparar a DAG de vendas manualmente",20,"trigger_etl",
+  "O dashboard de vendas amanheceu desatualizado e o time comercial está cobrando. Rode o ETL na mão.",
+  ["Na aba DAGs, ache etl_vendas_diario","Clique em ▶ Trigger (ou rode airflow dags trigger etl_vendas_diario no terminal)","Acompanhe as tasks no Grafo"],
+  "Se alguma task falhar, não se preocupe: isso faz parte do roteiro.",
+  "Trigger manual cria um DagRun com run_id manual__... e não interfere no agendamento."),
+ TK("t03",0,"Pausar e reativar uma DAG",15,"pause_unpause",
+  "A DAG de estoque vai passar por manutenção. Pause, confira e reative.",
+  ["Use o interruptor ao lado de qualquer DAG para pausar","Use de novo para reativar"],
+  "O interruptor fica na lista de DAGs, à esquerda do nome.",
+  "DAG pausada não agenda runs novos, mas runs em andamento terminam. É o primeiro passo antes de qualquer manutenção."),
+ TK("t04",0,"Ler o log de uma task",15,"view_logs",
+  "Alguém perguntou se a extração de pedidos rodou bem. Confira no log, não no achismo.",
+  ["Abra a aba Execuções ou clique numa task do Grafo","Clique em Ver logs"],
+  "Clique no nome da task na tabela de execuções para abrir o detalhe.",
+  "Log é a fonte da verdade: horário, tentativas, erro completo e o que a task imprimiu."),
+ TK("t05",0,"Limpar (clear) uma task e reexecutar",25,"clear_task",
+  "Uma task falhou por um problema passageiro já resolvido. Reexecute só ela e o que depende dela.",
+  ["Ache uma task failed (qualidade_dados_diaria tem uma)","Abra o detalhe e clique em Clear + reexecutar"],
+  "Clear apaga o estado da task e das downstream; o scheduler roda de novo.",
+  "Clear é diferente de trigger: não cria run novo, reaproveita o mesmo DagRun e a mesma data lógica."),
+ TK("t06",1,"Fazer backfill de 3 dias",30,"backfill",
+  "A fonte de pedidos ficou fora do ar no fim de semana e faltam 3 dias no DW.",
+  ["Na aba Execuções, use o formulário de backfill","Escolha etl_vendas_diario e um intervalo de pelo menos 3 dias","Execute o backfill"],
+  "As datas já vêm preenchidas com 3 dias. Backfill também existe na CLI: airflow dags backfill.",
+  "Backfill respeita catchup e max_active_runs; em produção, rode em janelas pequenas para não derrubar o banco."),
+ TK("t07",1,"Criar ou alterar uma Variable",20,"variable_set",
+  "O limite de linhas do ETL mudou e está hardcoded no código. Mova para uma Variable.",
+  ["Abra a aba Variáveis & Conexões","Defina uma variável (ex.: limite_linhas = 500000) e salve"],
+  "Também dá pela CLI: airflow variables set limite_linhas 500000",
+  "Variables são para configuração, não para segredo. Senha vai em Connection ou secret manager."),
+ TK("t08",1,"Testar a conexão com o DW",20,"connection_test",
+  "Antes de culpar o código, confirme que o Airflow alcança o Postgres do DW.",
+  ["Abra Variáveis & Conexões","Clique em Testar na conexão postgres_dw"],
+  "Na CLI: airflow connections test postgres_dw",
+  "Teste de conexão separa problema de rede/credencial de problema de lógica — economiza horas de debug."),
+ TK("t09",1,"Ajustar os slots de um pool",25,"pool_set",
+  "A fila do etl_pool está cheia e as tasks esperam vaga. Amplie a capacidade.",
+  ["Em Variáveis & Conexões, veja os pools","Aumente os slots do etl_pool e salve"],
+  "Pool limita quantas tasks rodam ao mesmo tempo, protegendo sistemas frágeis.",
+  "Pool cheio aparece como task queued sem erro nenhum — é um dos 'travamentos' mais comuns e menos óbvios."),
+ TK("t10",1,"Filtrar DAGs por tag",10,"filter_tag",
+  "O cluster cresceu. Encontre rápido só as DAGs críticas.",
+  ["Na aba DAGs, clique numa tag (ex.: critico) ou busque pelo nome"],
+  "Tags bem usadas viram o mapa do cluster: domínio, criticidade, time dono.",
+  "Em cluster com centenas de DAGs, tag e busca são a diferença entre achar em 5s ou em 5min."),
+ TK("t11",2,"Fechamento com parâmetros (conf)",30,"trigger_conf",
+  "O financeiro pediu o fechamento de dezembro fora do calendário, com o mês explícito.",
+  ["Selecione fechamento_mensal na aba DAGs","No detalhe, confira o conf JSON {\"mes\": \"2026-12\"}","Dispare com Trigger"],
+  "O campo de conf fica no painel de detalhe da DAG selecionada.",
+  "dag_run.conf é o jeito oficial de parametrizar run manual sem editar código nem Variable."),
+ TK("t12",2,"Inspecionar um XCom",20,"view_xcom",
+  "A consolidação devolveu um total que a próxima task consome. Veja o que foi passado.",
+  ["Abra o detalhe de uma task executada","Clique em Ver XCom"],
+  "XCom aparece no detalhe da task instance, ao lado dos logs.",
+  "XCom é para valores pequenos (totais, caminhos, ids). DataFrame inteiro no XCom derruba o metastore."),
+ TK("t13",2,"Marcar uma task como sucesso",20,"mark_success",
+  "Um check falhou, mas você validou os dados na mão e o pipeline pode seguir.",
+  ["Abra o detalhe de uma task failed","Clique em Marcar sucesso"],
+  "Use com critério: marcar sucesso sem validar é esconder problema debaixo do tapete.",
+  "Mark success/failed é ferramenta de operação, registrada no histórico — auditoria agradece o uso consciente."),
+ TK("t14",2,"Configurar SLA no código da DAG",25,"sla_code",
+  "O fechamento precisa terminar em até 2h. Se passar, o time tem que ser avisado.",
+  ["Abra a aba Código com uma DAG selecionada","Insira o snippet de SLA (ou escreva sla=timedelta(hours=2))","Salve o código"],
+  "Tem um botão de snippet de SLA na barra do editor.",
+  "SLA no Airflow avisa (e-mail/callback), não mata a task. Quem mata é execution_timeout."),
+ TK("t15",2,"Ler a grade de execuções (grid)",15,"view_grid",
+  "Reunião de fechamento: mostre o histórico de runs sem abrir task por task.",
+  ["Abra a aba Execuções","Leia a grade: linhas são runs, colunas são tasks"],
+  "Verde sucesso, vermelho falha, roxo rodando. Clique numa célula para o detalhe.",
+  "A grid view é a tela que você abre em incidente para ver quando o problema começou."),
+ TK("t16",3,"Diagnosticar uma falha pelo log",25,"view_failed_logs",
+  "A DAG de qualidade falhou de madrugada. Descubra o motivo antes de reexecutar qualquer coisa.",
+  ["Ache a task failed em qualidade_dados_diaria","Abra os logs dela e leia o erro"],
+  "Reexecutar sem ler o log é torcer, não operar.",
+  "Erro bom é erro lido: a última linha do traceback costuma dizer exatamente o que quebrou."),
+ TK("t17",3,"Retry manual de task falhada",25,"retry_failed",
+  "Causa resolvida (conexão restabelecida). Reexecute a task que falhou.",
+  ["No detalhe da task failed, use Clear + reexecutar"],
+  "Se já limpou antes, qualquer clear numa failed conta de novo aqui.",
+  "Retry automático (retries no default_args) cobre falha passageira; clear manual é para depois da correção."),
+ TK("t18",3,"Sensor esperando arquivo: fazer poke",25,"sensor_poke",
+  "A ingestão do CRM está parada no sensor aguardando o arquivo do parceiro.",
+  ["Dispare ingestao_clientes_crm e veja o sensor rodando","Abra o detalhe de aguardar_arquivo e clique em Poke agora"],
+  "Poke é a verificação ativa do sensor; o intervalo é o poke_interval.",
+  "Sensor em modo poke ocupa um slot de worker; em modo reschedule, libera. Em cluster cheio isso importa."),
+ TK("t19",3,"Corrigir erro de importação de DAG",35,"fix_import",
+  "A DAG experimental nem aparece direito: erro de importação no scheduler.",
+  ["Selecione dag_experimental_quebrada e abra a aba Código","Ache o erro (dica: nome do operador) e corrija","Salve e veja o erro sumir"],
+  "Compare com as outras DAGs: o operador se chama PythonOperator.",
+  "Import error não gera run nem alerta de task — por isso DAG nova se confere na lista logo após o deploy."),
+ TK("t20",3,"Destravar fila aumentando o pool",25,"pool_increase",
+  "Tasks queued há 40 minutos sem erro: o pool está no limite.",
+  ["Em Variáveis & Conexões, aumente os slots de um pool cheio"],
+  "etl_pool começa cheio (4/4). Suba para 8, por exemplo.",
+  "Queued eterno quase sempre é pool, max_active_tasks ou worker sem capacidade — nessa ordem de checagem."),
+ TK("t21",3,"Trigger rule para task de limpeza",30,"trigger_rule_code",
+  "A notificação final precisa rodar mesmo se algo falhar no meio do pipeline.",
+  ["Na aba Código, insira trigger_rule='all_done' numa task (snippet disponível)","Salve"],
+  "all_success é o padrão; all_done roda independente do resultado das anteriores.",
+  "Trigger rule errada é causa clássica de 'a task de alerta nunca roda justamente quando precisa'."),
+ TK("t22",4,"Criar uma DAG nova",35,"create_dag",
+  "Novo pedido: pipeline diário de devoluções. Crie a DAG pelo formulário.",
+  ["Na aba DAGs, use Criar nova DAG","Dê um nome (ex.: etl_devolucoes_diario), escolha o schedule e crie"],
+  "Nome em snake_case, schedule cron ou preset (@daily, @hourly).",
+  "DAG nova em produção nasce pausada, com dono, tags e alerta — nunca direto no automático."),
+ TK("t23",4,"Adicionar um BranchPythonOperator",35,"branch_code",
+  "Se não houver pedidos no dia, o pipeline deve pular a carga e só notificar.",
+  ["Na aba Código, insira o snippet de BranchPythonOperator","Salve o código"],
+  "Branch decide o caminho pelo retorno da função: o task_id escolhido segue, os outros viram skipped.",
+  "Skipped não é falha: downstream com all_success trata skipped de forma especial. Teste os dois caminhos."),
+ TK("t24",4,"Retries com espera no default_args",30,"retries_code",
+  "Falha passageira de rede não pode acordar ninguém de madrugada.",
+  ["Na aba Código, insira retries=3 com retry_delay (snippet disponível)","Salve"],
+  "retry_delay com backoff exponencial evita martelar um serviço que já está sofrendo.",
+  "Retry só ajuda em falha transitória. Erro de lógica com retry só demora 3x mais para falhar."),
+ TK("t25",4,"Schedule cron e catchup=False",30,"schedule_code",
+  "A DAG deve rodar todo dia às 6h, sem disparar o passado inteiro ao ser ativada.",
+  ["Na aba Código, ajuste schedule='0 6 * * *' e catchup=False (snippet disponível)","Salve e confira o schedule na lista"],
+  "Cron: minuto hora dia mês dia-da-semana. 0 6 * * * = 06:00 todo dia.",
+  "catchup=True numa DAG antiga dispara dezenas de runs de uma vez. É o acidente clássico de segunda-feira."),
+ TK("t26",4,"Pipeline completo verde, de ponta a ponta",50,"final_pipeline",
+  "Prova final: o ETL de vendas rodando inteiro, todas as tasks verdes, com você operando.",
+  ["Complete pelo menos 20 tarefas antes","Dispare etl_vendas_diario e deixe terminar 100% verde"],
+  "Se carregar_dw falhar, teste a conexão postgres_dw antes e tente de novo.",
+  "Operar Airflow é isso: disparar, acompanhar, diagnosticar, corrigir e ver verde. O resto é repertório.")
+];
+/* ============ estado ============ */
+var LSKEY="simulador-airflow-v1";
+function freshState(){
+  var dags=JSON.parse(JSON.stringify(BASE_DAGS));
+  var codes={}; dags.forEach(function(d){codes[d.id]=codeFor(d)});
+  return {
+    dags:dags, codes:codes, runs:{}, done:{}, flags:{}, xp:0,
+    selDag:"etl_vendas_diario", selRun:null, selTI:null, tab:"dags",
+    search:"", tagFilter:"", trackFilter:-1, openTask:"t01", conf:'{"mes": "2026-12"}',
+    variables:{ambiente:"prod",data_corte:"2026-12-29",email_alertas:"dados@loja.com.br",limite_linhas:"200000"},
+    connections:[
+      {id:"postgres_dw",type:"postgres",host:"dw.loja.internal:5432",status:"não testada"},
+      {id:"s3_landing",type:"aws",host:"s3://loja-landing",status:"não testada"},
+      {id:"api_crm",type:"http",host:"https://api.crm.parceiro.com",status:"não testada"},
+      {id:"slack_webhook",type:"http",host:"https://hooks.slack.com/services/…",status:"não testada"}],
+    pools:[{id:"default_pool",slots:128,used:9},{id:"etl_pool",slots:4,used:4},{id:"api_pool",slots:2,used:1}],
+    term:["Apache Airflow 2.9.3 — cluster fictício loja_analytics",
+          "Digite 'help' para ver os comandos disponíveis.",""],
+    dwFalhaPendente:true, runSeq:100
+  };
+}
+function seedRuns(S){
+  var today=new Date(); 
+  S.dags.forEach(function(d){
+    if(d.broken){S.runs[d.id]=[];return;}
+    var arr=[];
+    for(var i=4;i>=0;i--){
+      var dt=new Date(today.getTime()-i*864e5);
+      var ds=dt.toISOString().slice(0,10);
+      var tis={};
+      d.tasks.forEach(function(t){tis[t.id]={status:"success",try:1,dur:(2+((t.id.length*7+i*3)%9))+"s"}});
+      var st="success";
+      if(d.id==="qualidade_dados_diaria"&&i===0){
+        tis["checar_nulos"]={status:"failed",try:3,dur:"4s"};
+        tis["gerar_relatorio"]={status:"upstream_failed",try:0,dur:"—"};
+        st="failed";
+      }
+      if(d.id==="pipeline_marketing_ads"&&i===2){tis["coletar_ads"]={status:"failed",try:3,dur:"11s"};
+        tis["normalizar_metricas"]={status:"upstream_failed",try:0,dur:"—"};
+        tis["carregar_marketing"]={status:"upstream_failed",try:0,dur:"—"};st="failed";}
+      arr.push({runId:"scheduled__"+ds+"T03:00:00+00:00",date:ds,type:"scheduled",status:st,tis:tis,conf:null});
+    }
+    S.runs[d.id]=arr;
+  });
+}
+var S;
+try{
+  var raw=localStorage.getItem(LSKEY);
+  if(raw){S=JSON.parse(raw);} else {S=freshState();seedRuns(S);}
+}catch(e){S=freshState();seedRuns(S);}
+if(!S.runs||!Object.keys(S.runs).length) seedRuns(S);
+function save(){try{localStorage.setItem(LSKEY,JSON.stringify(S));}catch(e){}}
+function dag(id){return S.dags.filter(function(d){return d.id===id})[0];}
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){
+  return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
+function toast(msg){var t=document.getElementById("toast");t.textContent=msg;t.classList.add("show");
+  clearTimeout(t._h);t._h=setTimeout(function(){t.classList.remove("show")},3400);}
+function doneCount(){return Object.keys(S.done).length;}
+function level(){var x=S.xp;
+  if(x>=560)return "Staff de pipelines"; if(x>=420)return "Engenheiro de dados";
+  if(x>=280)return "Analista de dados pleno"; if(x>=140)return "Analista de dados júnior";
+  if(x>=50)return "Estagiário promissor"; return "Primeiro dia no cluster";}
+
+/* ============ tarefas / XP ============ */
+function emit(ev){
+  var changed=false;
+  TASKS.forEach(function(t){
+    if(S.done[t.id])return;
+    var ok=false;
+    if(t.ev===ev)ok=true;
+    if(t.ev==="pause_unpause"&&S.flags.paused&&S.flags.unpaused)ok=true;
+    if(t.ev==="final_pipeline"&&ev==="etl_green"&&doneCount()>=20)ok=true;
+    if(ok){S.done[t.id]=true;S.xp+=t.xp;changed=true;
+      toast("Tarefa concluída: "+t.title+"  (+"+t.xp+" XP)");
+      if(doneCount()===TASKS.length)setTimeout(function(){
+        toast("26/26 tarefas! Você opera esse cluster de olhos fechados. 🎉");},3600);
+    }
+  });
+  if(changed){save();}
+  renderStats();renderTasks();
+}
+
+/* ============ simulação de runs ============ */
+function topo(d){
+  var out=[],seen={};
+  function visit(t){if(seen[t.id])return;seen[t.id]=1;
+    t.deps.forEach(function(dep){var dt=d.tasks.filter(function(x){return x.id===dep})[0];if(dt)visit(dt);});
+    out.push(t);}
+  d.tasks.forEach(visit);return out;
+}
+function newRun(d,type,conf,dateStr){
+  S.runSeq++;
+  var ds=dateStr||new Date().toISOString().slice(0,10);
+  var run={runId:(type==="manual"?"manual__":"scheduled__")+ds+"T"+new Date().toTimeString().slice(0,8)+"+00:00",
+    date:ds,type:type,status:"running",tis:{},conf:conf||null};
+  d.tasks.forEach(function(t){run.tis[t.id]={status:"queued",try:0,dur:"—"};});
+  if(!S.runs[d.id])S.runs[d.id]=[];
+  S.runs[d.id].push(run);
+  return run;
+}
+function runStatus(run){
+  var sts=Object.keys(run.tis).map(function(k){return run.tis[k].status});
+  if(sts.indexOf("running")>=0||sts.indexOf("queued")>=0)return "running";
+  if(sts.indexOf("failed")>=0||sts.indexOf("upstream_failed")>=0)return "failed";
+  return "success";
+}
+function executeRun(d,run,onlyFrom){
+  var order=topo(d);
+  var idx=0;
+  var token=run._token=(run._token||0)+1;
+  function step(){
+    if(token!==run._token)return;
+    while(idx<order.length){
+      var t=order[idx];var ti=run.tis[t.id];
+      if(ti.status==="success"||ti.status==="skipped"){idx++;continue;}
+      var blocked=t.deps.some(function(dep){
+        var s=run.tis[dep].status;return s==="failed"||s==="upstream_failed";});
+      if(blocked){ti.status="upstream_failed";idx++;continue;}
+      var waiting=t.deps.some(function(dep){return run.tis[dep].status!=="success";});
+      if(waiting){idx++;continue;}
+      ti.status="running";ti.try=(ti.try||0)+1;
+      run.status="running";save();renderWorkspace();
+      if(t.sensor)toast("Sensor "+t.id+" aguardando arquivo — abra o detalhe da task e faça Poke agora.");
+      var delay=t.sensor?30000:750;
+      setTimeout(function(){
+        if(token!==run._token)return;
+        if(ti.status!=="running"){step();return;} /* poke/mark interrompeu */
+        var fail=false;
+        if(d.id==="etl_vendas_diario"&&t.id==="carregar_dw"&&S.dwFalhaPendente){
+          var conn=S.connections.filter(function(c){return c.id==="postgres_dw"})[0];
+          if(!conn||conn.status!=="ok"){fail=true;S.dwFalhaPendente=false;}
+        }
+        if(d.id==="qualidade_dados_diaria"&&t.id==="checar_nulos"&&run.type==="scheduled"&&ti.try<3)fail=false;
+        ti.status=fail?"failed":"success";
+        ti.dur=(2+(t.id.length%8))+"s";
+        idx++;save();renderWorkspace();step();
+      },delay);
+      return;
+    }
+    run.status=runStatus(run);save();renderWorkspace();
+    if(d.id==="etl_vendas_diario"&&run.status==="success")emit("etl_green");
+    if(run.status==="failed")toast("Run de "+d.id+" falhou — abra os logs da task vermelha.");
+    else if(run.status==="success")toast("Run de "+d.id+" concluído com sucesso ✔");
+  }
+  step();
+}
+function triggerDag(id,conf,type,dateStr){
+  var d=dag(id);if(!d)return null;
+  if(d.broken){toast("Essa DAG tem erro de importação e não pode rodar. Corrija na aba Código.");return null;}
+  if(d.paused){toast("DAG pausada: reative antes de disparar.");return null;}
+  var run=newRun(d,type||"manual",conf,dateStr);
+  S.selDag=id;S.selRun=run.runId;S.selTI=null;save();
+  executeRun(d,run);
+  if(id==="etl_vendas_diario")emit("trigger_etl");
+  if(conf&&Object.keys(conf).length)emit("trigger_conf");
+  return run;
+}
+function latestRun(id){var a=S.runs[id]||[];return a[a.length-1]||null;}
+function findRun(dagId,runId){return (S.runs[dagId]||[]).filter(function(r){return r.runId===runId})[0]||latestRun(dagId);}
+
+/* ============ logs / xcom ============ */
+function logsFor(d,run,taskId){
+  var t=d.tasks.filter(function(x){return x.id===taskId})[0];
+  var ti=run.tis[taskId];var ds=run.date;
+  var L=["[2026-12-30T03:00:01.120-0300] {taskinstance.py:1841} INFO - Dependencies all met for dep_context=non-requeueable deps ti=<TaskInstance: "+d.id+"."+taskId+" "+ds+" [queued]>",
+   "[2026-12-30T03:00:01.340-0300] {taskinstance.py:1202} INFO - Starting attempt "+(ti.try||1)+" of "+((t?t.retries:2)+1),
+   "[2026-12-30T03:00:01.402-0300] {standard_task_runner.py:54} INFO - Started process (PID=4217) to run task",
+   "[2026-12-30T03:00:01.610-0300] {"+taskId+".py:28} INFO - data logica (ds) = "+ds];
+  if(taskId==="extrair_pedidos")L.push("[2026-12-30T03:00:03.010-0300] {extrair_pedidos.py:41} INFO - 18.432 pedidos extraidos da API (pagina 1..37)");
+  if(taskId==="validar_qualidade")L.push("[2026-12-30T03:00:04.220-0300] {validar_qualidade.py:33} INFO - checks ok: sem duplicados, valores >= 0, datas validas");
+  if(taskId==="transformar_vendas")L.push("[2026-12-30T03:00:05.900-0300] {subprocess.py:90} INFO - dbt run --select vendas ... Done. PASS=6 WARN=0 ERROR=0");
+  if(taskId==="aguardar_arquivo")L.push("[2026-12-30T03:00:02.000-0300] {file_sensor.py:71} INFO - Poking for file /landing/clientes_"+ds+".csv");
+  if(taskId==="consolidar_mes")L.push("[2026-12-30T03:00:04.500-0300] {consolidar_mes.py:52} INFO - mes de referencia: "+((run.conf&&run.conf.mes)||"automatico (ds)"));
+  if(ti.status==="failed"&&taskId==="carregar_dw"){
+    L.push("[2026-12-30T03:00:06.800-0300] {postgres.py:188} INFO - Conectando em postgres_dw (dw.loja.internal:5432)...");
+    L.push("[2026-12-30T03:00:36.800-0300] {taskinstance.py:2612} ERROR - Task failed with exception");
+    L.push("psycopg2.OperationalError: could not connect to server: Connection timed out");
+    L.push("\tIs the server running on host \"dw.loja.internal\" and accepting TCP/IP connections on port 5432?");
+    L.push("[2026-12-30T03:00:36.900-0300] {taskinstance.py:1202} INFO - Marking task as FAILED. dag_id="+d.id+", task_id="+taskId);
+    L.push("Dica de operacao: teste a conexao (aba Variaveis & Conexoes) e depois Clear + reexecutar.");
+  }else if(ti.status==="failed"&&taskId==="checar_nulos"){
+    L.push("[2026-12-30T03:00:04.100-0300] {checar_nulos.py:37} INFO - SELECT count(*) FROM dw.fato_vendas WHERE cliente_id IS NULL");
+    L.push("[2026-12-30T03:00:04.640-0300] {checar_nulos.py:44} ERROR - 1.284 linhas com cliente_id nulo (limite: 0)");
+    L.push("ValueError: check de nulos reprovado: 1284 > 0");
+    L.push("[2026-12-30T03:00:04.700-0300] {taskinstance.py:1202} INFO - Marking task as FAILED. dag_id="+d.id+", task_id="+taskId);
+    L.push("Causa provavel: carga do CRM sem deduplicacao. Valide os dados antes de marcar sucesso ou reexecutar.");
+  }else if(ti.status==="failed"){
+    L.push("[2026-12-30T03:00:09.000-0300] {taskinstance.py:2612} ERROR - Task failed with exception");
+    L.push("RuntimeError: falha simulada em "+taskId+" — leia a causa, corrija e use Clear + reexecutar.");
+  }else if(ti.status==="upstream_failed"){
+    L.push("[2026-12-30T03:00:07.000-0300] {taskinstance.py:1202} INFO - Marking task as UPSTREAM_FAILED (dependencia falhou)");
+  }else if(ti.status==="running"){
+    L.push("[2026-12-30T03:00:02.500-0300] {"+taskId+".py:60} INFO - executando... (sensor aguardando poke)" );
+  }else{
+    L.push("[2026-12-30T03:00:08.300-0300] {taskinstance.py:1202} INFO - Marking task as SUCCESS. dag_id="+d.id+", task_id="+taskId+", duration="+ti.dur);
+  }
+  return L.join("\n");
+}
+function xcomFor(d,run,taskId){
+  var base={"extrair_pedidos":{linhas:18432,arquivo:"s3://loja-landing/pedidos/"+run.date+".parquet"},
+   "validar_qualidade":{checks:5,reprovados:0},
+   "transformar_vendas":{modelos_dbt:6,linhas_fato:18432},
+   "carregar_dw":{tabela:"dw.fato_vendas",linhas_inseridas:18432},
+   "consolidar_mes":{mes:(run.conf&&run.conf.mes)||"2026-12",receita_bruta:2847310.55,pedidos:512884},
+   "rateio_custos":{centros_custo:14,total_rateado:412900.10},
+   "conferir_totais":{diferenca:0.0,ok:true},
+   "checar_nulos":{nulos_cliente_id:1284,limite:0},
+   "aguardar_arquivo":{arquivo:"/landing/clientes_"+run.date+".csv",bytes:882134}};
+  return base[taskId]||{status:"ok",task:taskId,ds:run.date};
+}
+/* ============ render: topo e tarefas ============ */
+function renderStats(){
+  var pct=Math.round(doneCount()/TASKS.length*100);
+  document.getElementById("stats").innerHTML=
+   '<div class="stat"><b>'+S.xp+' XP</b><span>'+esc(level())+'</span></div>'+
+   '<div class="stat"><b>'+doneCount()+'/'+TASKS.length+'</b><span>tarefas concluídas</span></div>'+
+   '<div class="stat grow"><div class="row"><b style="font-size:1rem">Simulador Airflow</b><span>'+pct+'%</span></div>'+
+   '<div class="bar"><i style="width:'+pct+'%"></i></div></div>'+
+   '<div class="resetbox"><button id="resetBtn" class="danger">Reiniciar progresso</button>'+
+   '<small>progresso salvo neste navegador</small></div>';
+  document.getElementById("resetBtn").onclick=function(){
+    if(this.dataset.arm){S=freshState();seedRuns(S);save();renderAll();toast("Progresso reiniciado. Cluster novinho em folha.");}
+    else{this.dataset.arm="1";this.textContent="Tem certeza? Clique de novo";
+      var b=this;setTimeout(function(){delete b.dataset.arm;b.textContent="Reiniciar progresso";},3000);}
+  };
+}
+function renderTasks(){
+  var el=document.getElementById("taskpanel");
+  var chips='<button class="chip'+(S.trackFilter===-1?" on":"")+'" data-track="-1">Todas</button>'+
+    TRACKS.map(function(t,i){
+      var n=TASKS.filter(function(x){return x.track===i&&S.done[x.id]}).length;
+      var tot=TASKS.filter(function(x){return x.track===i}).length;
+      return '<button class="chip'+(S.trackFilter===i?" on":"")+'" data-track="'+i+'">'+esc(t)+' '+n+'/'+tot+'</button>';
+    }).join("");
+  var list=TASKS.filter(function(t){return S.trackFilter===-1||t.track===S.trackFilter;}).map(function(t){
+    var done=!!S.done[t.id],open=S.openTask===t.id;
+    var body="";
+    if(open){
+      body='<div class="body"><p style="margin:0">'+esc(t.scenario)+'</p><ol>'+
+        t.steps.map(function(s){return "<li>"+esc(s)+"</li>"}).join("")+'</ol>'+
+        '<button data-hint="'+t.id+'">Ver dica</button>'+
+        '<div class="hint" id="hint-'+t.id+'" hidden>💡 '+esc(t.hint)+'</div>'+
+        '<div class="note">No trabalho real: '+esc(t.note)+'</div></div>';
+    }
+    return '<div class="task'+(done?" done":"")+'"><button class="thead" data-task="'+t.id+'" aria-expanded="'+open+'">'+
+      '<span class="check">'+(done?"✓":"")+'</span><span class="tt"><span class="track">'+esc(TRACKS[t.track])+'</span><br>'+esc(t.title)+'</span>'+
+      '<span class="xp">'+t.xp+' XP</span></button>'+body+'</div>';
+  }).join("");
+  el.innerHTML="<h2>Tarefas guiadas</h2><p class='muted'>26 missões de operação, do trigger ao incidente. A tarefa conclui sozinha quando você executa a ação no console ao lado.</p>"+
+    '<div class="trackfilter">'+chips+"</div>"+list;
+  el.querySelectorAll("[data-track]").forEach(function(b){b.onclick=function(){
+    S.trackFilter=parseInt(b.dataset.track,10);save();renderTasks();};});
+  el.querySelectorAll("[data-task]").forEach(function(b){b.onclick=function(){
+    S.openTask=S.openTask===b.dataset.task?null:b.dataset.task;save();renderTasks();};});
+  el.querySelectorAll("[data-hint]").forEach(function(b){b.onclick=function(){
+    document.getElementById("hint-"+b.dataset.hint).hidden=false;b.remove();};});
+}
+
+/* ============ render: workspace ============ */
+var TABS=[["dags","DAGs"],["graph","Grafo"],["runs","Execuções"],["code","Código"],["terminal","Terminal"],["vars","Variáveis & Conexões"]];
+function renderWorkspace(){
+  var el=document.getElementById("workspace");
+  var tabs='<div class="tabs" role="tablist">'+TABS.map(function(t){
+    return '<button role="tab" data-tab="'+t[0]+'" class="'+(S.tab===t[0]?"on":"")+'">'+t[1]+"</button>";}).join("")+"</div>";
+  var body="";
+  if(S.tab==="dags")body=viewDags();
+  else if(S.tab==="graph")body=viewGraph();
+  else if(S.tab==="runs")body=viewRuns();
+  else if(S.tab==="code")body=viewCode();
+  else if(S.tab==="terminal")body=viewTerminal();
+  else if(S.tab==="vars")body=viewVars();
+  el.innerHTML=tabs+body;
+  el.querySelectorAll("[data-tab]").forEach(function(b){b.onclick=function(){
+    S.tab=b.dataset.tab;save();renderWorkspace();
+    if(S.tab==="runs")emit("view_grid");};});
+  bindWorkspace(el);
+}
+function pill(st){return '<span class="pill '+st+'">'+st.replace("_"," ")+"</span>";}
+function dagRow(d){
+  var runs=S.runs[d.id]||[];
+  var dots=runs.slice(-5).map(function(r){
+    return '<i class="dot-'+r.status+'" title="'+esc(r.runId)+'"></i>';}).join("");
+  var last=runs[runs.length-1];
+  return '<div class="dag'+(S.selDag===d.id?" sel":"")+'"><div class="dtop">'+
+    '<button class="switch'+(d.paused?"":" on")+'" data-pause="'+d.id+'" aria-label="'+(d.paused?"Reativar":"Pausar")+" "+d.id+'" title="'+(d.paused?"Reativar":"Pausar")+'"></button>'+
+    '<button class="dname mono" data-sel="'+d.id+'">'+esc(d.id)+'</button>'+
+    (d.broken?pill("failed")+' <span class="muted">erro de importação</span>':pill(d.paused?"paused":"active"))+
+    '<span class="acts"><button data-graph="'+d.id+'">Grafo</button>'+
+    '<button class="primary" data-trigger="'+d.id+'" '+(d.broken||d.paused?"disabled":"")+'>▶ Trigger</button></span></div>'+
+    '<p class="muted" style="margin:6px 0 0">'+esc(d.desc)+'</p>'+
+    '<div class="meta"><span class="tag mono">⏰ '+esc(d.schedule)+'</span><span class="tag">dono: '+esc(d.owner)+'</span>'+
+    d.tags.map(function(t){return '<button class="tag" data-tag="'+esc(t)+'" style="min-height:28px">#'+esc(t)+"</button>"}).join("")+
+    (last?'<span class="rundots">'+dots+'</span> <span class="muted">último run: '+esc(last.date)+"</span> "+pill(last.status):'<span class="muted">sem runs</span>')+
+    "</div></div>";
+}
+function viewDags(){
+  var allTags=[];S.dags.forEach(function(d){d.tags.forEach(function(t){if(allTags.indexOf(t)<0)allTags.push(t);});});
+  var list=S.dags.filter(function(d){
+    if(S.tagFilter&&d.tags.indexOf(S.tagFilter)<0)return false;
+    if(S.search&&d.id.indexOf(S.search.toLowerCase())<0&&d.desc.toLowerCase().indexOf(S.search.toLowerCase())<0)return false;
+    return true;});
+  var d=dag(S.selDag)||S.dags[0];
+  var broken=S.dags.filter(function(x){return x.broken});
+  return "<h2>DAGs do cluster</h2><p class='muted'>Pausar, disparar e inspecionar — igual à home do Airflow.</p>"+
+   (broken.length?'<div class="alert">⚠ Erro de importação: <code>'+esc(broken[0].id)+'</code> não carregou no scheduler. Abra a aba Código para corrigir.</div>':"")+
+   '<div class="toolbar"><input type="search" id="search" placeholder="Buscar DAG…" value="'+esc(S.search)+'" aria-label="Buscar DAG">'+
+   allTags.map(function(t){return '<button class="chip'+(S.tagFilter===t?" on":"")+'" data-tag="'+esc(t)+'">#'+esc(t)+"</button>"}).join("")+
+   (S.tagFilter||S.search?'<button id="clearFilter">Limpar filtro</button>':"")+"</div>"+
+   '<div class="daglist">'+(list.length?list.map(dagRow).join(""):'<p class="muted">Nenhuma DAG com esse filtro.</p>')+"</div>"+
+   '<hr style="border:none;border-top:1px solid var(--line);margin:16px 0">'+
+   "<h3>Detalhe: <span class='mono'>"+esc(d.id)+"</span></h3>"+
+   '<div class="kv"><div><b class="mono">'+esc(d.schedule)+'</b><span>schedule</span></div>'+
+   "<div><b>"+d.tasks.length+"</b><span>tasks</span></div>"+
+   "<div><b>"+esc(d.owner)+"</b><span>dono</span></div>"+
+   "<div><b>"+(d.paused?"pausada":"ativa")+"</b><span>estado</span></div></div>"+
+   '<label class="fl">Conf do run manual (JSON, opcional)<input id="confInput" class="mono" value="'+esc(S.conf)+'" placeholder=\'{"mes": "2026-12"}\'></label>'+
+   '<div class="toolbar" style="margin-top:10px"><button class="primary" id="triggerSel" '+(d.broken||d.paused?"disabled":"")+'>▶ Trigger com conf</button>'+
+   '<button data-goto="graph">Ver grafo</button><button data-goto="runs">Ver execuções</button><button data-goto="code">Ver código</button></div>'+
+   '<hr style="border:none;border-top:1px solid var(--line);margin:16px 0">'+
+   "<h3>Criar nova DAG</h3>"+
+   '<div class="formgrid"><label class="fl">Nome (snake_case)<input id="newDagName" class="mono" placeholder="etl_devolucoes_diario"></label>'+
+   '<label class="fl">Schedule<select id="newDagSched"><option>@daily</option><option>@hourly</option><option>@weekly</option><option>0 6 * * *</option><option>0 */6 * * *</option></select></label>'+
+   '<label class="fl">Descrição<input id="newDagDesc" placeholder="O que essa DAG faz?"></label></div>'+
+   '<button class="primary" id="createDag">Criar DAG (nasce pausada)</button>';
+}
+function depthOf(d,t,memo){
+  if(memo[t.id]!=null)return memo[t.id];
+  memo[t.id]=t.deps.length?Math.max.apply(null,t.deps.map(function(dep){
+    var dt=d.tasks.filter(function(x){return x.id===dep})[0];
+    return dt?depthOf(d,dt,memo)+1:0;})):0;
+  return memo[t.id];
+}
+function viewGraph(){
+  var d=dag(S.selDag)||S.dags[0];
+  var run=findRun(d.id,S.selRun);
+  var memo={},cols={};
+  d.tasks.forEach(function(t){var dep=depthOf(d,t,memo);(cols[dep]=cols[dep]||[]).push(t);});
+  var colHtml=Object.keys(cols).sort().map(function(c){
+    return '<div class="gcol">'+cols[c].map(function(t){
+      var ti=run?run.tis[t.id]:null;var st=ti?ti.status:"none";
+      return '<button class="node '+st+'" data-ti="'+t.id+'"><b class="mono">'+esc(t.id)+'</b><small>'+esc(t.op)+
+        (t.deps.length?" · depois de "+esc(t.deps.join(", ")):" · início")+'</small><br>'+pill(st)+"</button>";
+    }).join("")+"</div>";
+  }).join("");
+  return "<h2>Grafo: <span class='mono'>"+esc(d.id)+"</span></h2>"+
+   dagPicker()+
+   (run?'<p class="muted">Run <code>'+esc(run.runId)+'</code> · '+pill(run.status)+' Clique numa task para logs, XCom e ações.</p>'
+       :'<p class="muted">Sem runs ainda. Dispare a DAG na aba DAGs.</p>')+
+   '<div class="graphwrap"><div class="graph">'+colHtml+"</div></div>"+tiDetail(d,run);
+}
+function dagPicker(){
+  return '<div class="toolbar"><label class="fl" style="flex:1;min-width:200px">DAG<select id="dagPicker">'+
+   S.dags.map(function(d){return '<option value="'+d.id+'"'+(d.id===S.selDag?" selected":"")+">"+d.id+"</option>"}).join("")+
+   "</select></label></div>";
+}
+function tiDetail(d,run){
+  if(!run||!S.selTI||!run.tis[S.selTI])return "";
+  var t=d.tasks.filter(function(x){return x.id===S.selTI})[0];
+  var ti=run.tis[S.selTI];
+  var panel="";
+  if(S.tiPanel==="logs")panel='<div class="logbox">'+esc(logsFor(d,run,S.selTI))+"</div>";
+  if(S.tiPanel==="xcom")panel='<div class="logbox">XCom de '+esc(S.selTI)+' (key=return_value)\n'+
+     esc(JSON.stringify(xcomFor(d,run,S.selTI),null,2))+"</div>";
+  return '<hr style="border:none;border-top:1px solid var(--line);margin:16px 0">'+
+   "<h3>Task <span class='mono'>"+esc(S.selTI)+"</span> "+pill(ti.status)+"</h3>"+
+   '<p class="muted">'+esc(t?t.op:"")+" · tentativa "+(ti.try||0)+" · duração "+esc(ti.dur)+" · run "+esc(run.date)+"</p>"+
+   '<div class="toolbar"><button data-act="logs">Ver logs</button><button data-act="xcom">Ver XCom</button>'+
+   (t&&t.sensor&&ti.status==="running"?'<button class="primary" data-act="poke">Poke agora</button>':"")+
+   '<button data-act="clear">Clear + reexecutar</button>'+
+   '<button data-act="marksuccess">Marcar sucesso</button>'+
+   '<button data-act="markfailed">Marcar falha</button></div>'+panel;
+}
+function viewRuns(){
+  var d=dag(S.selDag)||S.dags[0];
+  var runs=(S.runs[d.id]||[]).slice().reverse();
+  var head="<tr><th>Run</th>"+d.tasks.map(function(t){return "<th class='hidem mono'>"+esc(t.id)+"</th>"}).join("")+"<th>Status</th></tr>";
+  var rows=runs.map(function(r){
+    return "<tr><td><button data-run='"+esc(r.runId)+"' class='mono' style='border:none;background:none;padding:2px;text-align:left'>"+esc(r.date)+"<br><small>"+esc(r.type)+"</small></button></td>"+
+     d.tasks.map(function(t){var ti=r.tis[t.id];
+       return "<td class='hidem'><button class='gm-cell dot-"+ti.status+"' data-cell='"+esc(r.runId)+"|"+t.id+"' title='"+t.id+": "+ti.status+"' aria-label='"+t.id+" "+ti.status+"'>"+(ti.status==="success"?"✓":ti.status==="failed"?"✕":ti.status==="running"?"▶":"·")+"</button></td>";}).join("")+
+     "<td>"+pill(r.status)+"</td></tr>";
+  }).join("");
+  var run=findRun(d.id,S.selRun);
+  var tiRows=run?topo(d).map(function(t){var ti=run.tis[t.id];
+    return "<tr><td><button data-ti='"+t.id+"' class='mono' style='border:none;background:none;padding:2px;text-align:left'>"+esc(t.id)+"</button></td>"+
+     "<td class='hidem'>"+esc(t.op)+"</td><td>"+pill(ti.status)+"</td><td>"+(ti.try||0)+"</td><td>"+esc(ti.dur)+"</td></tr>";}).join(""):"";
+  var today=new Date(),d3=new Date(today.getTime()-2*864e5);
+  return "<h2>Execuções: <span class='mono'>"+esc(d.id)+"</span></h2>"+dagPicker()+
+   '<p class="muted">Grade de runs (grid view): cada linha é um DagRun, cada célula uma task. Clique para inspecionar.</p>'+
+   "<div style='overflow:hidden'><table>"+head+(rows||"<tr><td colspan='9' class='muted'>Sem runs.</td></tr>")+"</table></div>"+
+   (run?"<h3 style='margin-top:16px'>Tasks do run "+esc(run.date)+" "+pill(run.status)+"</h3>"+
+     "<table><tr><th>Task</th><th class='hidem'>Operador</th><th>Status</th><th>Tent.</th><th>Duração</th></tr>"+tiRows+"</table>":"")+
+   tiDetail(d,run)+
+   '<hr style="border:none;border-top:1px solid var(--line);margin:16px 0">'+
+   "<h3>Backfill</h3><p class='muted'>Reprocessa um intervalo de datas lógicas, um run por dia.</p>"+
+   '<div class="formgrid"><label class="fl">DAG<select id="bfDag">'+
+     S.dags.filter(function(x){return !x.broken}).map(function(x){
+       return '<option value="'+x.id+'"'+(x.id===S.selDag?" selected":"")+">"+x.id+"</option>"}).join("")+"</select></label>"+
+   '<label class="fl">Início<input type="date" id="bfStart" value="'+d3.toISOString().slice(0,10)+'"></label>'+
+   '<label class="fl">Fim<input type="date" id="bfEnd" value="'+today.toISOString().slice(0,10)+'"></label></div>'+
+   '<button class="primary" id="doBackfill">Executar backfill</button>';
+}
+function viewCode(){
+  var d=dag(S.selDag)||S.dags[0];
+  return "<h2>Código da DAG</h2>"+dagPicker()+
+   (d.broken?'<div class="alert">⚠ Erro de importação: <code>NameError: name \'PythonOperador\' is not defined</code>. Corrija o nome do operador e salve.</div>':"")+
+   '<p class="muted">Edite o Python e salve: o simulador valida sintaxe básica, schedule e os padrões das tarefas (retries, SLA, branch, trigger rule).</p>'+
+   '<div class="toolbar">'+
+   '<button data-snippet="retries">+ retries</button>'+
+   '<button data-snippet="sla">+ SLA</button>'+
+   '<button data-snippet="branch">+ BranchPythonOperator</button>'+
+   '<button data-snippet="trigger">+ trigger_rule</button>'+
+   '<button data-snippet="schedule">schedule 6h + catchup</button></div>'+
+   '<textarea class="code" id="codeArea" spellcheck="false" aria-label="Código Python da DAG">'+esc(S.codes[d.id]||"")+"</textarea>"+
+   '<div class="toolbar" style="margin-top:10px"><button class="primary" id="saveCode">Salvar e validar</button>'+
+   '<span class="muted" id="codeMsg"></span></div>'+
+   '<div class="kv"><div><b class="mono">0 6 * * *</b><span>todo dia às 6h</span></div>'+
+   '<div><b class="mono">*/15 * * * *</b><span>a cada 15 min</span></div>'+
+   '<div><b class="mono">0 7 * * 1</b><span>segunda às 7h</span></div>'+
+   '<div><b class="mono">@daily</b><span>meia-noite UTC</span></div></div>';
+}
+var SNIPPETS={
+ retries:"\n# retries no default_args (adicione dentro do dict):\n#   'retries': 3,\n#   'retry_delay': timedelta(minutes=5),\n#   'retry_exponential_backoff': True,\ndefault_args_retries = {'retries': 3, 'retry_delay': timedelta(minutes=5)}\n",
+ sla:"\n# SLA: avisa se a task passar de 2h (passe sla= no operador)\nsla_padrao = timedelta(hours=2)  # sla=timedelta(hours=2)\n",
+ branch:"\nfrom airflow.operators.python import BranchPythonOperator\n\ndef decidir_caminho(**context):\n    linhas = context['ti'].xcom_pull(task_ids='extrair_pedidos')\n    return 'carregar_dw' if linhas else 'notificar_slack'\n\nbranch = BranchPythonOperator(task_id='decidir', python_callable=decidir_caminho)\n",
+ trigger:"\n# task final que roda mesmo com falha anterior:\n#   trigger_rule='all_done'\nregra_final = 'all_done'  # trigger_rule=\"all_done\"\n",
+ schedule:"\n# schedule='0 6 * * *'  # todo dia as 6h\n# catchup=False         # nao dispara o passado ao ativar\n"
+};
+function viewTerminal(){
+  var chips=["airflow dags list","airflow dags trigger etl_vendas_diario","airflow tasks list etl_vendas_diario",
+   "airflow dags pause relatorio_estoque_semanal","airflow dags unpause relatorio_estoque_semanal",
+   "airflow variables list","airflow connections test postgres_dw","airflow pools list","airflow version","help"];
+  return "<h2>Terminal</h2><p class='muted'>CLI do Airflow simulada. Comandos reais, cluster fictício.</p>"+
+   '<div class="termout" id="termOut">'+esc(S.term.join("\n"))+"</div>"+
+   '<form class="termrow" id="termForm"><input id="termInput" class="mono" placeholder="airflow dags list" autocomplete="off" aria-label="Comando">'+
+   '<button class="primary" type="submit">Executar</button></form>'+
+   '<div class="cmdchips">'+chips.map(function(c){return '<button data-cmd="'+esc(c)+'">'+esc(c)+"</button>"}).join("")+"</div>";
+}
+function viewVars(){
+  var varRows=Object.keys(S.variables).map(function(k){
+    return "<tr><td class='mono'>"+esc(k)+"</td><td class='mono'>"+esc(S.variables[k])+"</td></tr>";}).join("");
+  var connRows=S.connections.map(function(c){
+    return "<tr><td class='mono'>"+esc(c.id)+"</td><td>"+esc(c.type)+"</td><td class='mono hidem'>"+esc(c.host)+"</td>"+
+     "<td>"+(c.status==="ok"?pill("success")+' <span class="muted">ok</span>':'<span class="muted">'+esc(c.status)+"</span>")+"</td>"+
+     '<td><button data-conn="'+c.id+'">Testar</button></td></tr>';}).join("");
+  var poolRows=S.pools.map(function(p){
+    var full=p.used>=p.slots;
+    return "<tr><td class='mono'>"+esc(p.id)+"</td><td>"+p.used+" / "+p.slots+(full?' <span class="pill failed">cheio</span>':"")+"</td>"+
+     '<td><input type="number" min="1" max="512" value="'+p.slots+'" id="pool-'+p.id+'" style="width:90px" aria-label="Slots de '+p.id+'"></td>'+
+     '<td><button data-pool="'+p.id+'">Salvar slots</button></td></tr>';}).join("");
+  return "<h2>Variáveis, conexões e pools</h2>"+
+   "<h3>Variables</h3><table><tr><th>Chave</th><th>Valor</th></tr>"+varRows+"</table>"+
+   '<div class="formgrid"><label class="fl">Chave<input id="varKey" class="mono" placeholder="limite_linhas"></label>'+
+   '<label class="fl">Valor<input id="varVal" class="mono" placeholder="500000"></label></div>'+
+   '<button class="primary" id="setVar">Definir variável</button>'+
+   "<h3 style='margin-top:20px'>Connections</h3><table><tr><th>Conn id</th><th>Tipo</th><th class='hidem'>Host</th><th>Status</th><th></th></tr>"+connRows+"</table>"+
+   "<h3 style='margin-top:20px'>Pools</h3><p class='muted'>Pool limita tasks simultâneas. Pool cheio = task queued sem erro.</p>"+
+   "<table><tr><th>Pool</th><th>Uso</th><th>Slots</th><th></th></tr>"+poolRows+"</table>";
+}
+/* ============ ações ============ */
+function setPaused(id,paused){
+  var d=dag(id);d.paused=paused;
+  if(paused)S.flags.paused=true;else S.flags.unpaused=true;
+  save();renderWorkspace();emit("pause_toggle");
+  toast(id+(paused?" pausada. Runs novos não serão agendados.":" reativada. Scheduler de olho nela."));
+}
+function clearTI(d,run,taskId){
+  var wasFailed=run.tis[taskId].status==="failed";
+  /* limpa a task e tudo que depende dela (transitivo) */
+  var affected={};affected[taskId]=true;var grew=true;
+  while(grew){grew=false;d.tasks.forEach(function(t){
+    if(!affected[t.id]&&t.deps.some(function(dep){return affected[dep]})){affected[t.id]=true;grew=true;}});}
+  Object.keys(affected).forEach(function(id){run.tis[id]={status:"queued",try:run.tis[id].try||0,dur:"—"};});
+  run.status="running";S.tiPanel="logs";save();renderWorkspace();
+  emit("clear_task");if(wasFailed)emit("retry_failed");
+  toast("Clear feito em "+taskId+" (+ downstream). Reexecutando…");
+  executeRun(d,run);
+}
+function bindWorkspace(el){
+  el.querySelectorAll("[data-pause]").forEach(function(b){b.onclick=function(){
+    var d=dag(b.dataset.pause);setPaused(d.id,!d.paused);};});
+  el.querySelectorAll("[data-sel]").forEach(function(b){b.onclick=function(){
+    S.selDag=b.dataset.sel;S.selRun=null;S.selTI=null;save();renderWorkspace();};});
+  el.querySelectorAll("[data-graph]").forEach(function(b){b.onclick=function(){
+    S.selDag=b.dataset.graph;S.tab="graph";save();renderWorkspace();};});
+  el.querySelectorAll("[data-goto]").forEach(function(b){b.onclick=function(){
+    S.tab=b.dataset.goto;save();renderWorkspace();if(S.tab==="runs")emit("view_grid");};});
+  el.querySelectorAll("[data-trigger]").forEach(function(b){b.onclick=function(){
+    S.tab="graph";triggerDag(b.dataset.trigger,null,"manual");renderWorkspace();};});
+  el.querySelectorAll("[data-tag]").forEach(function(b){b.onclick=function(){
+    S.tagFilter=S.tagFilter===b.dataset.tag?"":b.dataset.tag;S.tab="dags";save();renderWorkspace();
+    if(S.tagFilter)emit("filter_tag");};});
+  var search=el.querySelector("#search");
+  if(search)search.oninput=function(){S.search=search.value;save();
+    var pos=search.selectionStart;renderWorkspace();
+    var s2=document.getElementById("search");s2.focus();s2.setSelectionRange(pos,pos);
+    if(S.search.length>=3)emit("filter_tag");};
+  var cf=el.querySelector("#clearFilter");
+  if(cf)cf.onclick=function(){S.search="";S.tagFilter="";save();renderWorkspace();};
+  var conf=el.querySelector("#confInput");
+  if(conf)conf.onchange=function(){S.conf=conf.value;save();};
+  var ts=el.querySelector("#triggerSel");
+  if(ts)ts.onclick=function(){
+    var parsed=null;
+    var raw=(document.getElementById("confInput").value||"").trim();
+    if(raw){try{parsed=JSON.parse(raw);}catch(e){toast("Conf inválido: precisa ser JSON, ex.: {\"mes\": \"2026-12\"}");return;}}
+    S.conf=raw;S.tab="graph";triggerDag(S.selDag,parsed,"manual");renderWorkspace();};
+  var cd=el.querySelector("#createDag");
+  if(cd)cd.onclick=function(){
+    var name=(document.getElementById("newDagName").value||"").trim();
+    if(!/^[a-z][a-z0-9_]*$/.test(name)){toast("Nome inválido: use snake_case, ex.: etl_devolucoes_diario");return;}
+    if(dag(name)){toast("Já existe uma DAG com esse nome.");return;}
+    var nd={id:name,desc:document.getElementById("newDagDesc").value||"DAG criada no simulador.",
+      schedule:document.getElementById("newDagSched").value,tags:["novo"],owner:"dados",paused:true,
+      tasks:[T("extrair","PythonOperator"),T("transformar","PythonOperator",["extrair"]),
+             T("carregar","PostgresOperator",["transformar"])]};
+    S.dags.push(nd);S.codes[name]=codeFor(nd);S.runs[name]=[];S.selDag=name;save();renderWorkspace();
+    emit("create_dag");toast("DAG "+name+" criada (pausada, como manda o figurino). Reative para rodar.");};
+  var picker=el.querySelector("#dagPicker");
+  if(picker)picker.onchange=function(){S.selDag=picker.value;S.selRun=null;S.selTI=null;save();renderWorkspace();};
+  el.querySelectorAll("[data-ti]").forEach(function(b){b.onclick=function(){
+    S.selTI=b.dataset.ti;if(!S.tiPanel)S.tiPanel="logs";save();renderWorkspace();};});
+  el.querySelectorAll("[data-run]").forEach(function(b){b.onclick=function(){
+    S.selRun=b.dataset.run;S.selTI=null;save();renderWorkspace();};});
+  el.querySelectorAll("[data-cell]").forEach(function(b){b.onclick=function(){
+    var p=b.dataset.cell.split("|");S.selRun=p[0];S.selTI=p[1];S.tiPanel="logs";save();renderWorkspace();};});
+  el.querySelectorAll("[data-act]").forEach(function(b){b.onclick=function(){
+    var d=dag(S.selDag),run=findRun(d.id,S.selRun);if(!run||!S.selTI)return;
+    var ti=run.tis[S.selTI],act=b.dataset.act;
+    if(act==="logs"){S.tiPanel="logs";save();renderWorkspace();emit("view_logs");
+      if(ti.status==="failed")emit("view_failed_logs");}
+    if(act==="xcom"){S.tiPanel="xcom";save();renderWorkspace();emit("view_xcom");}
+    if(act==="poke"){ti.status="success";ti.dur="38s";run.status=runStatus(run);save();renderWorkspace();
+      emit("sensor_poke");toast("Arquivo encontrado no poke! Sensor liberou o pipeline.");executeRun(d,run);}
+    if(act==="clear")clearTI(d,run,S.selTI);
+    if(act==="marksuccess"){ti.status="success";run.status=runStatus(run);save();renderWorkspace();
+      emit("mark_success");toast(S.selTI+" marcada como sucesso (registrado no histórico).");executeRun(d,run);}
+    if(act==="markfailed"){ti.status="failed";run.status=runStatus(run);save();renderWorkspace();
+      toast(S.selTI+" marcada como falha.");}
+  };});
+  var bf=el.querySelector("#doBackfill");
+  if(bf)bf.onclick=function(){
+    var id=document.getElementById("bfDag").value;
+    var start=document.getElementById("bfStart").value,end=document.getElementById("bfEnd").value;
+    if(!start||!end||end<start){toast("Intervalo inválido para backfill.");return;}
+    var days=Math.round((new Date(end)-new Date(start))/864e5)+1;
+    if(days>14){toast("Backfill de "+days+" dias é demais para o simulador (máx. 14).");return;}
+    var d=dag(id);if(d.paused){toast("DAG pausada: reative antes do backfill.");return;}
+    for(var i=0;i<days;i++){
+      var ds=new Date(new Date(start).getTime()+i*864e5).toISOString().slice(0,10);
+      var run=newRun(d,"scheduled",null,ds);
+      d.tasks.forEach(function(t){run.tis[t.id]={status:"success",try:1,dur:"5s"};});
+      run.status="success";
+    }
+    S.selDag=id;save();renderWorkspace();
+    if(days>=3)emit("backfill");
+    toast("Backfill de "+id+": "+days+" run(s) reprocessados ✔");};
+  /* código */
+  el.querySelectorAll("[data-snippet]").forEach(function(b){b.onclick=function(){
+    var area=document.getElementById("codeArea");
+    area.value+=SNIPPETS[b.dataset.snippet];area.focus();
+    toast("Snippet inserido no fim do arquivo. Agora salve para validar.");};});
+  var sc=el.querySelector("#saveCode");
+  if(sc)sc.onclick=function(){
+    var d=dag(S.selDag);var code=document.getElementById("codeArea").value;
+    S.codes[d.id]=code;
+    var msg=document.getElementById("codeMsg");
+    if(code.indexOf("PythonOperador")>=0){msg.textContent="✕ ImportError: PythonOperador não existe. Corrija para PythonOperator.";
+      save();return;}
+    var opens=(code.match(/\(/g)||[]).length,closes=(code.match(/\)/g)||[]).length;
+    if(opens!==closes){msg.textContent="✕ SyntaxError: parênteses desbalanceados ("+opens+" abre, "+closes+" fecha).";save();return;}
+    var scheds=code.match(/schedule\s*=\s*'([^']+)'/g);
+    if(scheds&&scheds.length)d.schedule=scheds[scheds.length-1].match(/'([^']+)'/)[1];
+    var wasBroken=d.broken;
+    if(d.broken&&code.indexOf("PythonOperator")>=0){d.broken=false;d.paused=true;
+      if(!S.runs[d.id]||!S.runs[d.id].length){
+        var run0=newRun(d,"scheduled",null);
+        d.tasks.forEach(function(t){run0.tis[t.id]={status:"success",try:1,dur:"2s"};});
+        run0.status="success";}
+      emit("fix_import");}
+    save();renderWorkspace();
+    var m2=document.getElementById("codeMsg");
+    if(m2)m2.textContent=wasBroken&&!d.broken?"✔ DAG importada com sucesso! Ela nasceu pausada — reative na lista.":"✔ Código válido, DAG recarregada pelo scheduler.";
+    if(/retries['"]?\s*[:=]\s*3/.test(code)&&/retry_delay/.test(code))emit("retries_code");
+    if(/sla\s*=\s*timedelta/.test(code))emit("sla_code");
+    if(/BranchPythonOperator/.test(code))emit("branch_code");
+    if(/trigger_rule\s*=\s*['"]all_done['"]/.test(code))emit("trigger_rule_code");
+    if(/schedule\s*=\s*'0 6 \* \* \*'/.test(code)&&/catchup\s*=\s*False/.test(code))emit("schedule_code");
+  };
+  /* variáveis / conexões / pools */
+  var sv=el.querySelector("#setVar");
+  if(sv)sv.onclick=function(){
+    var k=document.getElementById("varKey").value.trim(),v=document.getElementById("varVal").value.trim();
+    if(!k){toast("Informe a chave da variável.");return;}
+    S.variables[k]=v;save();renderWorkspace();emit("variable_set");
+    toast("Variable "+k+" = "+v+" salva.");};
+  el.querySelectorAll("[data-conn]").forEach(function(b){b.onclick=function(){
+    testConnection(b.dataset.conn);};});
+  el.querySelectorAll("[data-pool]").forEach(function(b){b.onclick=function(){
+    var p=S.pools.filter(function(x){return x.id===b.dataset.pool})[0];
+    var val=parseInt(document.getElementById("pool-"+p.id).value,10);
+    if(!val||val<1){toast("Slots precisa ser um número positivo.");return;}
+    var increased=val>p.slots;p.slots=val;save();renderWorkspace();
+    emit("pool_set");if(increased)emit("pool_increase");
+    toast("Pool "+p.id+" agora tem "+val+" slots.");};});
+  /* terminal */
+  var form=el.querySelector("#termForm");
+  if(form)form.onsubmit=function(e){e.preventDefault();
+    var inp=document.getElementById("termInput");runCommand(inp.value);};
+  el.querySelectorAll("[data-cmd]").forEach(function(b){b.onclick=function(){runCommand(b.dataset.cmd);};});
+  var out=el.querySelector("#termOut");if(out)out.scrollTop=out.scrollHeight;
+}
+function testConnection(id){
+  var c=S.connections.filter(function(x){return x.id===id})[0];
+  toast("Testando conexão "+id+"…");
+  setTimeout(function(){c.status="ok";save();
+    if(S.tab==="vars"||S.tab==="terminal")renderWorkspace();
+    emit("connection_test");toast("Conexão "+id+" OK ✔ ("+c.host+")");},700);
+}
+function termPrint(lines){S.term=S.term.concat(lines);if(S.term.length>220)S.term=S.term.slice(-220);save();}
+function runCommand(raw){
+  var cmd=(raw||"").trim();if(!cmd)return;
+  termPrint(["$ "+cmd]);
+  var parts=cmd.split(/\s+/);
+  function out(l){termPrint(Array.isArray(l)?l:[l]);}
+  if(cmd==="clear"){S.term=[];save();renderWorkspace();return;}
+  if(cmd==="help"){out(["Comandos disponíveis:",
+    "  airflow dags list | trigger <dag> | pause <dag> | unpause <dag> | state <dag>",
+    "  airflow tasks list <dag> | test <dag> <task> <data>",
+    "  airflow dags backfill -s <inicio> -e <fim> <dag>",
+    "  airflow variables list | get <chave> | set <chave> <valor>",
+    "  airflow connections list | test <conn_id>",
+    "  airflow pools list | set <pool> <slots>",
+    "  airflow version | clear | help"]);}
+  else if(cmd==="airflow version")out("2.9.3");
+  else if(parts[0]!=="airflow")out("bash: "+parts[0]+": comando não encontrado (tente 'help')");
+  else if(parts[1]==="dags"&&parts[2]==="list"){
+    out(["dag_id | schedule | estado | dono"].concat(
+      S.dags.map(function(d){return d.id+" | "+d.schedule+" | "+
+        (d.broken?"ERRO DE IMPORTAÇÃO":d.paused?"pausada":"ativa")+" | "+d.owner;})));
+    renderWorkspace();emit("dags_list_cli");return;
+  }
+  else if(parts[1]==="dags"&&parts[2]==="trigger"){
+    var d=dag(parts[3]);
+    if(!d)out("Erro: DAG '"+(parts[3]||"")+"' não encontrada.");
+    else{var conf=null;var ci=cmd.indexOf("--conf");
+      if(ci>=0){try{conf=JSON.parse(cmd.slice(ci+6).trim().replace(/^'|'$/g,""));}catch(e){out("Erro: --conf precisa ser JSON válido.");renderWorkspace();return;}}
+      var run=triggerDag(d.id,conf,"manual");
+      out(run?["Created <DagRun "+d.id+" @ "+run.date+": manual__"+run.date+", state:running>"]:["Não foi possível disparar (pausada ou com erro de importação)."]);
+    }
+  }
+  else if(parts[1]==="dags"&&(parts[2]==="pause"||parts[2]==="unpause")){
+    var d2=dag(parts[3]);
+    if(!d2)out("Erro: DAG não encontrada.");
+    else{d2.paused=parts[2]==="pause";
+      if(d2.paused)S.flags.paused=true;else S.flags.unpaused=true;
+      out("Dag: "+d2.id+", paused: "+(d2.paused?"True":"False"));save();emit("pause_toggle");}
+  }
+  else if(parts[1]==="dags"&&parts[2]==="state"){
+    var d3=dag(parts[3]);var r=d3?latestRun(d3.id):null;
+    out(r?r.status:"sem runs / DAG não encontrada");
+  }
+  else if(parts[1]==="dags"&&parts[2]==="backfill"){
+    var si=parts.indexOf("-s"),ei=parts.indexOf("-e");
+    var d4=dag(parts[parts.length-1]);
+    if(!d4||si<0||ei<0)out("Uso: airflow dags backfill -s 2026-12-27 -e 2026-12-29 etl_vendas_diario");
+    else{var start=parts[si+1],end=parts[ei+1];
+      var days=Math.round((new Date(end)-new Date(start))/864e5)+1;
+      if(!(days>=1&&days<=14))out("Intervalo inválido (1 a 14 dias).");
+      else{for(var i=0;i<days;i++){var ds=new Date(new Date(start).getTime()+i*864e5).toISOString().slice(0,10);
+          var run2=newRun(d4,"scheduled",null,ds);
+          d4.tasks.forEach(function(t){run2.tis[t.id]={status:"success",try:1,dur:"5s"};});
+          run2.status="success";}
+        out("Backfill concluído: "+days+" run(s) de "+d4.id);save();
+        if(days>=3)emit("backfill");}}
+  }
+  else if(parts[1]==="tasks"&&parts[2]==="list"){
+    var d5=dag(parts[3]);
+    out(d5?d5.tasks.map(function(t){return t.id+"  ("+t.op+")"}):"Erro: DAG não encontrada.");
+  }
+  else if(parts[1]==="tasks"&&parts[2]==="test"){
+    var d6=dag(parts[3]);var t6=d6&&d6.tasks.filter(function(x){return x.id===parts[4]})[0];
+    out(t6?["[info] Rodando "+parts[4]+" isolada para "+(parts[5]||"hoje")+" (sem gravar estado)...",
+            "[info] "+parts[4]+" executou com sucesso ✔"]:"Uso: airflow tasks test <dag> <task> <data>");
+  }
+  else if(parts[1]==="variables"&&parts[2]==="list"){
+    out(Object.keys(S.variables).map(function(k){return k+" = "+S.variables[k]}));
+  }
+  else if(parts[1]==="variables"&&parts[2]==="get"){
+    out(S.variables[parts[3]]!=null?String(S.variables[parts[3]]):"Erro: variável não encontrada.");
+  }
+  else if(parts[1]==="variables"&&parts[2]==="set"){
+    if(!parts[3])out("Uso: airflow variables set <chave> <valor>");
+    else{S.variables[parts[3]]=parts.slice(4).join(" ");save();out("Variable "+parts[3]+" atualizada.");emit("variable_set");}
+  }
+  else if(parts[1]==="connections"&&parts[2]==="list"){
+    out(S.connections.map(function(c){return c.id+"  "+c.type+"  "+c.host+"  ["+c.status+"]"}));
+  }
+  else if(parts[1]==="connections"&&parts[2]==="test"){
+    var c=S.connections.filter(function(x){return x.id===parts[3]})[0];
+    if(!c)out("Erro: conexão não encontrada.");
+    else{out("Testando "+c.id+"...");renderWorkspace();testConnection(c.id);return;}
+  }
+  else if(parts[1]==="pools"&&parts[2]==="list"){
+    out(S.pools.map(function(p){return p.id+"  slots="+p.slots+"  em uso="+p.used}));
+  }
+  else if(parts[1]==="pools"&&parts[2]==="set"){
+    var p=S.pools.filter(function(x){return x.id===parts[3]})[0];var val=parseInt(parts[4],10);
+    if(!p||!val)out("Uso: airflow pools set etl_pool 8");
+    else{var inc=val>p.slots;p.slots=val;save();out("Pool "+p.id+" atualizado para "+val+" slots.");
+      emit("pool_set");if(inc)emit("pool_increase");}
+  }
+  else out("Comando não reconhecido neste simulador. Digite 'help'.");
+  save();renderWorkspace();
+  var inp=document.getElementById("termInput");if(inp)inp.focus();
+}
+function renderAll(){renderStats();renderTasks();renderWorkspace();}
+renderAll();
+</script>
+</body>
+</html>
